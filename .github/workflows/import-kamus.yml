@@ -1,0 +1,57 @@
+name: Import My Smart Semai
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/import-kamus.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copy and verify the original dictionary
+        shell: python
+        run: |
+          from pathlib import Path
+          from hashlib import sha256
+          from urllib.request import Request, urlopen
+          from concurrent.futures import ThreadPoolExecutor
+          import time
+          if Path('index.html').exists():
+              raise SystemExit('Dictionary already present. Existing files preserved.')
+          source = 'https://my-smart-semai-kamus-asnawi.asnawizone91.chatgpt.site/'
+          topics = 'badan-saya burung deria-rasa haiwan-liar haiwan-peliharaan haiwan hidupan-di-laut kantin-sekolah-saya kejadian-alam kenal-keluarga-saya pekerjaan perkataan sayur-sayuran serangga waktu warisan-orang-kita warna'.split()
+          names = 'index.html app.js catalog.js theme.css posters/kulit.webp ui/mark.svg ui/fraunces.woff ui/sans.woff ui/sans-bold.woff ui/DM-Sans-LICENSE.txt ui/Fraunces-LICENSE.txt'.split()
+          for topic in topics:
+              names.extend([f'data/{topic}.json', f'posters/{topic}.webp', f'scenes/{topic}.webp'])
+          def copy(name):
+              request = Request(source + name, headers={'Accept-Encoding': 'identity'})
+              for attempt in range(3):
+                  try:
+                      with urlopen(request, timeout=45) as response:
+                          content = response.read()
+                      break
+                  except OSError:
+                      if attempt == 2:
+                          raise
+                      time.sleep(2)
+              path = Path(name)
+              path.parent.mkdir(parents=True, exist_ok=True)
+              path.write_bytes(content)
+              return f'{sha256(content).hexdigest()}  {name}\n'
+          with ThreadPoolExecutor(max_workers=4) as pool:
+              manifest = ''.join(pool.map(copy, sorted(names)))
+          if sha256(manifest.encode()).hexdigest() != 'a2d313a4b54df8c1dd7106b85b5b38690f2ac991f27e25bf721f813fbc8957e7':
+              print(manifest)
+              raise SystemExit('The downloaded files do not match the verified original.')
+          Path('.nojekyll').touch()
+      - name: Save the 17 topics in this repository
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .nojekyll index.html app.js catalog.js theme.css data posters scenes ui
+          git commit -m "Publish My Smart Semai interactive dictionary"
+          git push origin HEAD:main

@@ -1,21 +1,21 @@
 <!doctype html>
-<html lang="ms">
-<head>
+<html lang="ms"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#153e30"><meta name="description" content="Teroka kamus bergambar interaktif Bahasa Semai, Bahasa Melayu dan Bahasa Inggeris bersama My Smart Semai.">
-<title>My Smart Semai · Kamus interaktif</title>
+<meta name="theme-color" content="#174c39"><meta name="description" content="Teroka kamus bergambar My Smart Semai, surih huruf di kebun durian dan main kuiz perkataan dalam bahasa Semai, Melayu dan Inggeris.">
+<title>My Smart Semai · Kamus bergambar</title>
 <link rel="icon" href="ui/mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="theme.css?v=cbe862cea9d2"><link rel="stylesheet" href="garden.css?v=9d2c055234af"><link rel="stylesheet" href="trace.css?v=e83ea92a5bd8"><link rel="stylesheet" href="quiz.css?v=8e6983bb897e"><link rel="stylesheet" href="music.css?v=2ec129b8d96e"><link rel="stylesheet" href="cover-life.css?v=ad78602fdae3">
 </head><body>
 <a class="skip" href="#isi">Langkau ke kandungan</a>
-<header class="mast"><div class="mast-inner">
-<a class="identity" href="#kulit" aria-label="My Smart Semai, kulit kamus"><img src="ui/mark.svg" alt="" width="46" height="46"><span>My Smart Semai<small>Kamus bergambar interaktif</small></span></a>
-<nav class="main-nav" aria-label="Navigasi utama"><a id="nav-explore" href="#tajuk/haiwan"><i data-i="compass"></i>Teroka</a><a id="nav-gallery" href="#koleksi"><i data-i="grid"></i>Koleksi tajuk</a></nav>
-<a class="cover-nav" id="nav-cover" href="#kulit"><i data-i="book"></i><span>Kulit kamus</span></a>
+<header class="garden-head"><div class="garden-head-inner">
+<a class="garden-brand" id="nav-utama" href="#utama" aria-label="My Smart Semai, halaman utama" title="Halaman utama"><img src="ui/mark.svg" alt="" width="46" height="46"><span>My Smart Semai<small>Kamus Tiga Bahasa</small></span></a>
+<nav class="garden-tabs" aria-label="Ruang pembelajaran"><a href="#kamus" id="nav-kamus"><i data-i="book"></i>Kamus</a><a href="#aktiviti" id="nav-aktiviti"><i data-i="pencil"></i>Aktiviti</a><a href="#kuiz" id="nav-kuiz"><i data-i="game"></i>Kuiz</a></nav>
+<button id="music-toggle" type="button" aria-label="Muzik" aria-pressed="true">Muzik</button>
 </div></header>
-<main id="isi" tabindex="-1"></main>
-<footer class="foot"><div><span><i data-i="book"></i> My Smart Semai</span><span>Muhammad Nur Asnawi bin Romly <b>·</b> SK Batu Tujuh</span></div></footer>
+<main id="isi" tabindex="-1"><div id="kamus-body"></div><div id="trace-body" hidden></div><div id="quiz-body" hidden></div></main>
+<footer class="garden-foot"><div><span class="foot-brand"><img src="ui/mark.svg" alt="" width="26" height="26">My Smart Semai</span><span>Muhammad Nur Asnawi bin Romly <b>·</b> SK Batu Tujuh</span><a href="#kulit"><i data-i="book"></i>Kulit kamus</a></div></footer>
 <dialog id="viewer" aria-labelledby="viewer-title"><div class="dialog-body"><header class="dialog-head"><div><small id="viewer-kicker"></small><h2 id="viewer-title"></h2></div><button class="icon-btn" id="close-view" aria-label="Tutup"><i data-i="close"></i></button></header><div id="view-tools"></div><div id="view-pan"></div><div id="view-word"></div></div></dialog>
 <div class="sr" role="status" aria-live="polite" id="announce"></div>
-<script src="catalog.js"></script><script src="app.js"></script>
+<audio id="forest-audio" autoplay loop preload="auto" data-src="audio/hutan-semai.mp3"></audio>
+<script src="music.js?v=3c24fc910452"></script><script src="catalog.js?v=5210251541a6"></script><script src="cards.js?v=85c822be8a35"></script><script src="trace.js?v=b67941a3b39c"></script><script src="quiz.js?v=c252f79813d9"></script><script src="cover-life.js?v=d1d6ca2755a6"></script><script src="app.js?v=9d9a81af9b33"></script>
 </body></html>

@@ -1,0 +1,21 @@
+.semai-living-cover {
+  position: relative;
+}
+.semai-living-cover > img:first-of-type {
+  display: block;
+}
+.semai-cover-layers {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+.semai-cover-layers canvas {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .semai-cover-layers { display: none; }
+}

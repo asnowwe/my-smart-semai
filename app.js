@@ -1,15 +1,25 @@
 "use strict";
 (() => {
   const topics = window.SEMAI_TOPICS;
-  const main = document.getElementById("isi");
+  const main = document.getElementById("kamus-body");
   const dialog = document.getElementById("viewer");
   const live = document.getElementById("announce");
-  const navExplore = document.getElementById("nav-explore");
+  const traceBody = document.getElementById("trace-body"), quizBody = document.getElementById("quiz-body");
+  const mounted = new Set();
   const groups = [...new Set(topics.map(t => t.group))];
   const languageNames = ["Bahasa Semai", "Bahasa Melayu", "Bahasa Inggeris"];
   const codes = ["S", "M", "I"];
   const languages = ["sea", "ms", "en"];
   const icons = {
+    music:'<path d="M9 17V6l11-3v11M9 9l11-3"/><ellipse cx="6.5" cy="18" rx="2.5" ry="2"/><ellipse cx="17.5" cy="15" rx="2.5" ry="2"/>',
+    pencil:'<path d="m14 5 5 5M4 20l4.5-1 12-12a2.2 2.2 0 0 0-5-5l-12 12L3 21z"/><path d="M13 21h8"/>',
+    game:'<path d="M7.6 7h8.8c2.2 0 3.8 1.7 4.2 3.8l1 5.6c.5 2.8-2.2 4.4-4 2.5l-2.3-2.3H8.7l-2.3 2.3c-1.8 1.9-4.5.3-4-2.5l1-5.6C3.8 8.7 5.4 7 7.6 7Z"/><path d="M5.7 11.8h4.7m-2.4-2.4v4.8M16 11h.01m2.2 2.4h.01"/>',
+    sprout:'<path d="M12 21v-9M12 16C7 16 3 13 3 8c6 0 9 3.5 9 8ZM12 12c0-5.5 3.4-9 9-9 0 6-3.5 9-9 9Z"/>',
+    spark:'<path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z"/>',
+    face:'<circle cx="12" cy="12" r="8.8"/><path d="M8.8 10h.1m6.2 0h.1M8.5 14c2.2 3.5 4.8 3.5 7 0"/>',
+    home:'<path d="m2.5 10 9.5-7 9.5 7M5 9v11h14V9m-10 11v-7h6v7"/>',
+    palette:'<path d="M20 15a9 9 0 1 0-8 6c4 0 1-3 3-4 1.4-.8 4 1 5-2Z"/><path d="M7 11h.1m2-4h.1m4-1h.1m3.8 3h.1"/>',
+    check:'<path d="m5 12 4 4L19 6"/>',
     book:'<path d="M3 4c4-1 7 0 9 2 2-2 5-3 9-2v15c-4-1-7 0-9 2-2-2-5-3-9-2zM12 6v15"/>',
     compass:'<circle cx="12" cy="12" r="9"/><path d="m16.5 7.5-3 6-6 3 3-6z"/>',
     grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
@@ -80,11 +90,91 @@
   const state={page:"",topic:topics[0],selected:0,hints:false,query:"",group:"Semua",lastTopic:topics[0].id,modal:"",zoom:1};
   let galleryTimer;
   document.querySelectorAll("[data-i]").forEach(el=>el.outerHTML=icon(el.dataset.i));
-  function markNav(target) {
-    [["explore","nav-explore"],["gallery","nav-gallery"],["cover","nav-cover"]].forEach(([key,id])=>{
-      const el=document.getElementById(id);if(key===target)el.setAttribute("aria-current","page");else el.removeAttribute("aria-current");
+  function enlargePicture(trigger, card, title) {
+    const picture = trigger.querySelector('img');
+    if (!picture) return;
+    const suffix = card.id.lastIndexOf('-');
+    const topic = window.SEMAI_TOPICS.find(item => item.id === card.id.slice(0, suffix));
+    const word = topic?.words[Number(card.id.slice(suffix + 1)) - 1];
+    const dialog = document.createElement('dialog');
+    dialog.className = 'sq-picture-viewer';
+    dialog.setAttribute('aria-labelledby', 'sq-viewer-title');
+    dialog.innerHTML = '<div class="sq-viewer-head"><h2 id="sq-viewer-title">'+esc(title)+'</h2><form method="dialog"><button type="submit" autofocus>Tutup</button></form></div>' +
+      (word ? '<div class="sq-viewer-switch" role="group" aria-label="Pilihan paparan gambar"><button type="button" data-sq-view="card" aria-pressed="true">Kad gambar</button><button type="button" data-sq-view="scene" aria-pressed="false">Ilustrasi asal</button></div>' : '');
+    const art = document.createElement('div');
+    art.className = 'sq-viewer-art';
+    const enlarged = picture.cloneNode(false);
+    enlarged.removeAttribute('class');
+    function sizeCard() {
+      if (art.firstElementChild === enlarged && enlarged.naturalHeight) {
+        art.style.setProperty('--sq-art-ratio', enlarged.naturalWidth / enlarged.naturalHeight);
+      }
+    }
+    function showCard() {
+      art.style.removeProperty('--sq-art-ratio');
+      art.replaceChildren(enlarged);
+      sizeCard();
+    }
+    enlarged.addEventListener('load', sizeCard);
+    showCard();
+    dialog.append(art);
+    document.body.append(dialog);
+    const closeOnRoute = () => dialog.close();
+    window.addEventListener('hashchange', closeOnRoute);
+    dialog.addEventListener('click', event => {
+      if (event.target === dialog) {
+        const bounds = dialog.getBoundingClientRect();
+        if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) dialog.close();
+        return;
+      }
+      const button = event.target.closest('[data-sq-view]');
+      if (!button || button.getAttribute('aria-pressed') === 'true') return;
+      dialog.querySelectorAll('[data-sq-view]').forEach(option => option.setAttribute('aria-pressed', String(option === button)));
+      if (button.dataset.sqView === 'card') {
+        showCard();
+        return;
+      }
+      art.style.setProperty('--sq-art-ratio', topic.width / topic.height);
+      art.innerHTML = '<img src="scenes/' + esc(topic.id) + '.webp" width="' + topic.width + '" height="' + topic.height +
+        '" alt="Ilustrasi asal ' + esc(topic.title) + '. Objek kad ditandakan dengan garis luar.">' +
+        '<svg aria-hidden="true" viewBox="0 0 1000 1000" preserveAspectRatio="none">' +
+        word.shapes.map(points => '<polygon points="' + esc(points) + '"/><polygon class="sq-outline" points="' + esc(points) + '"/>').join('') + '</svg>';
     });
+    dialog.addEventListener('close', () => {
+      window.removeEventListener('hashchange', closeOnRoute);
+      dialog.remove();
+      if (trigger.isConnected && trigger.getClientRects().length) trigger.focus({preventScroll: true});
+    }, {once: true});
+    dialog.showModal();
   }
+
+  function showRoom(room, focusCardId) {
+    main.hidden = room !== "kamus" && room !== "utama";
+    traceBody.hidden = room !== "aktiviti";
+    quizBody.hidden = room !== "kuiz";
+    ["utama","kamus","aktiviti","kuiz"].forEach(name => {
+      const link = document.getElementById("nav-"+name);
+      if (room === name) link.setAttribute("aria-current","page");
+      else link.removeAttribute("aria-current");
+    });
+    if ((room === "aktiviti" || room === "kuiz") && !mounted.has(room)) {
+      const api = {
+        cards: window.SEMAI_CARDS,
+        focusCardId,
+        icon: (name,size=20) => icon(name).replace('viewBox=', 'width="'+size+'" height="'+size+'" viewBox='),
+        enlargePicture,
+        cardImage: (card, className) => '<img class="'+esc(className)+'" width="448" height="448" src="'+esc(card.img)+'" alt="'+esc(card.ms)+'" draggable="false">'
+      };
+      if(room === "aktiviti") window.SemiTrace.mount(traceBody,api);
+      else window.SemiQuiz.mount(quizBody,api);
+      mounted.add(room);
+    } else if (room === "aktiviti" && focusCardId) {
+      window.SemiTrace.focusCard(traceBody, focusCardId);
+    } else if (room === "kuiz" && focusCardId) {
+      window.SemiQuiz.focusCard(quizBody, focusCardId);
+    }
+  }
+  const navBack = () => '<a class="garden-back" href="#koleksi">'+icon("back")+'Koleksi kamus</a>';
   function iconBtn(action,label,symbol,disabled=false) {
     return '<button class="icon-btn" data-action="'+action+'" aria-label="'+esc(label)+'" title="'+esc(label)+'"'+(disabled?" disabled":"")+'>'+icon(symbol)+'</button>';
   }
@@ -100,10 +190,10 @@
   function renderTopic(topic,word) {
     const index=topics.indexOf(topic);
     state.page="topic";state.topic=topic;state.lastTopic=topic.id;state.selected=word;
-    document.title=topic.title+" · My Smart Semai";markNav("explore");navExplore.href=topicURL(topic.id);
-    main.innerHTML='<div class="wrap fresh"><div class="topic-head"><div><div class="eyebrow">'+icon(topic.group==="Alam haiwan"?"paw":"leaf")+esc(topic.group)+'</div><div class="topic-titles"><h1>'+esc(topic.title)+'</h1><span class="translations"><span lang="sea">'+esc(topic.semai)+'</span> · <span lang="en">'+esc(topic.english)+'</span></span></div></div><div class="topic-controls"><span class="topic-count">Tajuk '+(index+1)+' / '+topics.length+'</span>'+iconBtn("prev-topic","Tajuk sebelumnya","back",index===0)+iconBtn("next-topic","Tajuk seterusnya","next",index===topics.length-1)+'</div></div>'+
+    document.title=topic.title+" · My Smart Semai";
+    main.innerHTML='<div class="wrap fresh">'+navBack()+'<div class="topic-head"><div><div class="eyebrow">'+icon(topic.group==="Alam haiwan"?"paw":"leaf")+esc(topic.group)+'</div><div class="topic-titles"><h1>'+esc(topic.title)+'</h1><span class="translations"><span lang="sea">'+esc(topic.semai)+'</span> · <span lang="en">'+esc(topic.english)+'</span></span></div></div><div class="topic-controls"><span class="topic-count">Tajuk '+(index+1)+' / '+topics.length+'</span>'+iconBtn("prev-topic","Tajuk sebelumnya","back",index===0)+iconBtn("next-topic","Tajuk seterusnya","next",index===topics.length-1)+'</div></div>'+
     '<div class="desk"><section class="frame" aria-label="Gambar interaktif"><div class="frame-bar"><strong>'+icon("image")+'Ilustrasi interaktif</strong><div class="bar-actions">'+hintBtn()+'<button class="tool" data-action="expand">'+icon("expand")+'Besarkan</button></div></div><div class="stage-bed">'+stageHtml(topic)+'</div><div class="stage-note">'+icon("touch")+'Pilih objek dalam gambar untuk melihat perkataannya.</div></section>'+
-    '<aside class="word-card" aria-label="Kad perkataan"><div class="word-head"><div><h2>Kad perkataan</h2><small>Bahasa Semai · Melayu · Inggeris</small></div><div class="word-emblem" aria-hidden="true"></div></div><ul class="language-list"></ul><div class="word-foot"><strong class="word-number"></strong><div class="step">'+iconBtn("prev-word","Perkataan sebelumnya","back")+iconBtn("next-word","Perkataan seterusnya","next")+'</div></div></aside></div>'+
+    '<aside class="word-card" aria-label="Kad perkataan"><div class="word-head"><div><h2>Kad perkataan</h2><small>Bahasa Semai · Melayu · Inggeris</small></div><button type="button" class="word-emblem" data-music="picture" aria-label="Mainkan melodi kad perkataan" title="Mainkan melodi"></button></div><ul class="language-list"></ul><div class="word-foot"><strong class="word-number"></strong><div class="step">'+iconBtn("prev-word","Perkataan sebelumnya","back")+iconBtn("next-word","Perkataan seterusnya","next")+'</div></div></aside></div>'+
     '<section class="vocab-section"><div class="section-line"><h2>Perkataan dalam gambar</h2><button class="text-button" data-action="poster">'+icon("layers")+'Poster asal</button></div><div class="chips">'+topic.words.map((w,i)=>'<button class="chip" data-word="'+i+'" aria-pressed="false"><b aria-hidden="true">'+(i+1)+'</b>'+esc(capitalize(w.m))+'</button>').join("")+'</div></section></div>';
     updateSelection(false);
   }
@@ -137,9 +227,10 @@
   }
   function selectWord(i){
     if(!state.topic.words[i])return;
+    window.SemaiMusic?.play("picture");
     state.selected=i;updateSelection();
     // Some file viewers disallow changing their local URL.
-    try {history.replaceState(null,"",topicURL(state.topic.id,i));} catch(error) {if(error.name!=="SecurityError")throw error;}
+    try {history.replaceState(null,"",topicURL(state.topic.id,i));document.getElementById("nav-kamus").href=topicURL(state.topic.id,i);} catch(error) {if(error.name!=="SecurityError")throw error;}
   }
   const fold=s=>String(s).toLocaleLowerCase("ms").normalize("NFKD").replace(/\p{M}/gu,"").trim();
   function galleryCards() {
@@ -149,18 +240,50 @@
       const wi=titleMatch?-1:t.words.findIndex(w=>values(w).some(v=>fold(v).includes(q)));
       return {t,wi,ok:titleMatch||wi>=0};
     }).filter(x=>x.ok);
+    const priority = ["haiwan","kenal-keluarga-saya","sayur-sayuran","warisan-orang-kita"];
+    const rank = topic => priority.includes(topic.id) ? priority.indexOf(topic.id) : 4 + topics.indexOf(topic);
+    matches.sort((a,b) => rank(a.t) - rank(b.t));
     document.querySelector(".gallery-count").textContent=matches.length+" tajuk";
-    document.querySelector(".gallery-grid").innerHTML=matches.length?matches.map(({t,wi})=>'<a class="gallery-card" href="'+topicURL(t.id,wi>=0?wi:undefined)+'"><img loading="lazy" width="'+t.width+'" height="'+t.height+'" src="'+sceneSrc(t)+'" alt=""><div class="gallery-meta"><small>'+esc(t.group)+' · '+t.words.length+' perkataan</small><h2>'+esc(t.title)+'</h2><p><span lang="sea">'+esc(t.semai)+'</span> · <span lang="en">'+esc(t.english)+'</span></p>'+(wi>=0?'<span class="match">'+icon("search")+' '+esc(t.words[wi].m)+'</span>':'')+'</div></a>').join(""):'<div class="empty">Tiada padanan. Cuba kata lain atau pilih kategori Semua.</div>';
+    document.querySelector(".gallery-grid").innerHTML=matches.length?matches.map(({t,wi})=>'<a class="gallery-card" data-music="open" href="'+topicURL(t.id,wi>=0?wi:undefined)+'"><img loading="lazy" width="'+t.width+'" height="'+t.height+'" src="'+sceneSrc(t)+'" alt=""><div class="gallery-meta"><small><span class="group-dot group-'+groups.indexOf(t.group)+'"></span>'+esc(t.group)+'</small><h2>'+esc(t.title)+'</h2><p><span lang="sea">'+esc(t.semai)+'</span> · <span lang="en">'+esc(t.english)+'</span></p>'+'<div class="entry-total">'+icon('layers')+t.words.length+' perkataan</div>'+(wi>=0?'<span class="match">'+icon("search")+' '+esc(t.words[wi].m)+'</span>':'')+'</div></a>').join(""):'<div class="empty">Tiada padanan. Cuba kata lain atau pilih kategori Semua.</div>';
     document.querySelectorAll("[data-group]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.group===state.group)));
   }
+  const groupIcons = {"Semua":"grid","Alam haiwan":"paw","Diri dan deria":"face","Kehidupan harian":"home","Alam sekitar":"leaf","Bahasa dan warna":"palette"};
   function renderGallery(){
-    state.page="gallery";document.title="Koleksi tajuk · My Smart Semai";markNav("gallery");
-    main.innerHTML='<div class="wrap fresh"><div class="gallery-head"><div class="eyebrow">'+icon("grid")+'Kamus bergambar</div><h1>Koleksi tajuk</h1><p>Pilih tajuk atau cari perkataan dalam salah satu daripada tiga bahasa.</p></div><div class="gallery-tools"><label class="search">'+icon("search")+'<input type="search" id="search" aria-label="Cari tajuk atau perkataan" placeholder="Cari tajuk atau perkataan…" value="'+esc(state.query)+'"></label><span class="gallery-count" aria-live="polite"></span></div><div class="filters" aria-label="Tapis mengikut kategori">'+["Semua",...groups].map(g=>'<button class="tag" data-group="'+esc(g)+'">'+esc(g)+'</button>').join("")+'</div><div class="gallery-grid"></div></div>';
+    state.page="gallery";document.title="Kamus · My Smart Semai";
+    const hero = `<section class="orchard-hero" aria-labelledby="greet">
+      <div class="hero-visual"><img src="art/home.webp" alt="Dua sahabat Semai memakai tempok sambil membaca buku di kebun durian." fetchpriority="high"></div>
+      <div class="hero-pattern" aria-hidden="true"></div><div class="hero-copy">
+      <div class="hero-label">${icon("sprout")} KAMUS BERGAMBAR INTERAKTIF</div>
+      <h1 id="greet">Jom kenal<br><em>bahasa Semai.</em></h1>
+      <p>Terokai dunia di sekeliling kita dalam bahasa Semai, bahasa Melayu dan bahasa Inggeris.</p>
+      <a class="hero-start" data-music="open" href="${topicURL(state.lastTopic)}">${icon("book")} Buka kamus</a>
+      </div></section>`;
+    main.innerHTML='<div class="wrap garden-wrap fresh">'+hero+'<section class="collection" id="koleksi-kamus" aria-labelledby="collection-title"><div class="collection-head"><div><div class="collection-kicker"><span></span>KAMUS</div><h2 id="collection-title">Koleksi bergambar</h2></div><label class="search garden-search">'+icon("search")+'<input type="search" id="search" aria-label="Cari tajuk atau perkataan dalam tiga bahasa" placeholder="Cari tajuk atau perkataan…" value="'+esc(state.query)+'"></label></div><div class="filter-row"><div class="filters" aria-label="Tapis mengikut kategori">'+["Semua",...groups].map(g=>'<button class="tag" data-group="'+esc(g)+'">'+icon(groupIcons[g]) +esc(g)+'</button>').join("")+'</div><span class="gallery-count" aria-live="polite"></span></div><div class="gallery-grid"></div></section></div>';
     galleryCards();
   }
-  function renderCover(){
-    state.page="cover";markNav("cover");document.title="Kulit kamus · My Smart Semai";
-    main.innerHTML='<div class="wrap fresh"><section class="cover-panel"><button class="cover-img-btn" data-action="poster" aria-label="Besarkan kulit kamus"><img src="'+posterSrc("kulit")+'" width="1920" height="1080" alt="Kulit My Smart Semai bergambar dua murid membaca buku bersama haiwan"></button><div class="cover-text"><div class="eyebrow">'+icon("book")+'Kulit kamus</div><h1>My Smart Semai</h1><p>Kamus bergambar interaktif dalam bahasa Semai, bahasa Melayu dan bahasa Inggeris.</p><p class="author">Muhammad Nur Asnawi bin Romly<br>SK Batu Tujuh</p><div class="cover-links"><a class="primary-btn" href="'+topicURL(state.lastTopic)+'">'+icon("compass")+'Teroka gambar</a><a class="neutral-btn" href="#koleksi">'+icon("grid")+'Koleksi tajuk</a></div></div></section></div>';
+  const frontCover = "art/kulit-hadapan.webp";
+  function renderCover() {
+    state.page = "cover";
+    document.title = "My Smart Semai · Halaman utama";
+    const rooms = [
+      {id:"kamus", icon:"book", name:"Kamus", description:"Teroka "+topics.length+" tajuk bergambar"},
+      {id:"aktiviti", icon:"pencil", name:"Aktiviti", description:"Surih huruf di kebun durian"},
+      {id:"kuiz", icon:"game", name:"Kuiz", description:"Main lastik tin perkataan"}
+    ];
+    main.innerHTML = `<section class="book-home" aria-labelledby="home-title"><div class="book-spread">
+      <figure class="front-jacket">
+        <button type="button" class="cover-melody" data-action="poster" aria-label="Besarkan kulit My Smart Semai">
+          <img src="${frontCover}" width="1920" height="1080" fetchpriority="high" alt="Kulit My Smart Semai. Dua kanak-kanak Semai menyelak buku bersama-sama di sisi haiwan hutan. Disediakan oleh Muhammad Nur Asnawi bin Romly, SK Batu Tujuh.">
+        </button>
+        <figcaption><button type="button" data-forest-toggle aria-pressed="false">Muzik hutan</button><button type="button" class="home-zoom" data-action="poster">${icon("expand")} Besarkan</button></figcaption>
+      </figure>
+      <div class="home-rooms"><h1 id="home-title">Jom mula<br><em>belajar.</em></h1>
+        <nav aria-label="Pilih ruang belajar">${rooms.map(room => `<a class="room-link room-${room.id}" href="#${room.id}" data-music="open">
+        <span class="room-symbol">${icon(room.icon)}</span><span class="room-details"><strong>${room.name}</strong><small>${room.description}</small></span></a>`).join("")}</nav>
+      </div>
+    </div></section>`;
+    window.SemaiCover?.attach(main.querySelector(".cover-melody"));
+    window.SemaiMusic?.syncHome();
   }
   function setZoom(delta=0) {
     state.zoom=Math.max(1,Math.min(4,state.zoom+delta));
@@ -180,8 +303,12 @@
     document.getElementById("viewer-kicker").textContent=mode==="scene"?"Ilustrasi interaktif":isCover?"Kulit kamus":"Poster asal";
     document.getElementById("viewer-title").textContent=isCover?"My Smart Semai":t.title;
     document.getElementById("view-tools").innerHTML='<div class="modal-tools">'+(mode==="scene"?hintBtn():'<span></span>')+'<div class="zoom-pair">'+iconBtn("zoom-out","Kecilkan","minus")+'<small id="zoom-value"></small>'+iconBtn("zoom-in","Besarkan lagi","plus")+'</div></div>';
-    document.getElementById("view-pan").innerHTML='<div id="view-content">'+(mode==="scene"?stageHtml(t):'<img src="'+posterSrc(isCover?"kulit":t.id)+'" alt="'+esc(isCover?"Kulit My Smart Semai":"Poster lengkap "+t.title)+'">')+'</div>';
+    document.getElementById("view-pan").innerHTML='<div id="view-content">'+(mode==="scene"?stageHtml(t):'<img src="'+(isCover ? frontCover : posterSrc(t.id))+'" alt="'+esc(isCover?"Kulit My Smart Semai":"Poster lengkap "+t.title)+'">')+'</div>';
     document.getElementById("view-word").replaceChildren();dialog.showModal();
+    if (isCover && mode === "poster") {
+      const enlargedCover = document.getElementById("view-content");
+      window.SemaiCover?.attach(enlargedCover);
+    }
     if(mode==="scene")updateSelection(false);setZoom();document.getElementById("close-view").focus();
     document.body.style.overflow="hidden";document.getElementById("view-pan").scrollTo(0,0);
   }
@@ -189,20 +316,38 @@
     clearTimeout(galleryTimer);live.textContent="";
     if(dialog.open)dialog.close();
     const [page,id,index]=location.hash.slice(1).split("/");
-    if(page==="isi"){main.focus();return;}
-    if(page==="koleksi")renderGallery();
-    else if(page==="kulit")renderCover();
-    else {
+    if(page==="isi"){document.getElementById("isi").focus();return;}
+    let room = "kamus";
+    if (!page || page === "utama" || page === "kulit") room = "utama";
+    else if (page === "aktiviti" || page === "kuiz") room = page;
+    showRoom(room, id);
+    if (room === "utama") {
+      renderCover();
+      window.scrollTo(0,0);
+      return;
+    }
+    if(room !== "kamus") {
+      document.title=(room==="aktiviti"?"Aktiviti":"Kuiz")+" · My Smart Semai";
+      window.scrollTo(0,0);
+      return;
+    }
+    document.getElementById("nav-kamus").href=location.hash || "#kamus";
+    if(page==="tajuk"){
       const t=topics.find(x=>x.id===id)||topics[0];
       const chosen=Number(index)-1;
       const i=Number.isInteger(chosen)&&chosen>=0&&chosen<t.words.length?chosen:t.id==="haiwan"?t.words.findIndex(w=>w.m==="harimau"):0;
       renderTopic(t,Math.max(0,i));
-    }
-    window.scrollTo(0,0);
+    }else renderGallery();
+    if(page==="koleksi") document.getElementById("koleksi-kamus")?.scrollIntoView();
+    else window.scrollTo(0,0);
   }
   document.addEventListener("click",event=>{
     const el=event.target.closest("[data-action],[data-word],[data-group]");
-    if(!el)return;
+    if(!el) {
+      if(event.target.closest(".stage") || event.target.closest("#view-content > img")) window.SemaiMusic?.play("picture");
+      return;
+    }
+    if(!main.contains(el) && !dialog.contains(el)) return;
     if(el.hasAttribute("data-word"))return selectWord(Number(el.dataset.word));
     if(el.hasAttribute("data-group")){state.group=el.dataset.group;galleryCards();return;}
     const i=topics.indexOf(state.topic);
@@ -217,7 +362,7 @@
       case "zoom-out":setZoom(-.5);break;
     }
   });
-  document.querySelector(".skip").addEventListener("click",e=>{e.preventDefault();main.focus();});
+  document.querySelector(".skip").addEventListener("click",e=>{e.preventDefault();document.getElementById("isi").focus();});
   document.addEventListener("keydown",e=>{
     if((e.key==="Enter"||e.key===" ")&&e.target.matches(".hit")){e.preventDefault();selectWord(Number(e.target.dataset.word));}
   });

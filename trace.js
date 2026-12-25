@@ -321,7 +321,7 @@
       if (e.type === 'pointerup') move(e);
       activePointer = null;
       previousPoint = null;
-      if (!roundComplete) setStatus('Sambung surihan dari titik hijau.');
+      if (!roundComplete && !(strokeIndex > 0 && gate === 0)) setStatus('Sambung surihan dari titik hijau.');
     }
     function markComplete() {
       const next = el('[data-action="next"]');
@@ -331,6 +331,9 @@
       next.disabled = false;
       next.textContent = lastLetter ? 'Lengkapkan perkataan' : 'Huruf seterusnya';
       setStatus('Bagus! Huruf '+letter()+' selesai.');
+      // Credit this letter before the pupil can switch languages or cards.
+      getProgress()[getLanguage().key]++;
+      updateLanguages();
       window.SemaiMusic?.play('letter');
     }
     root.addEventListener('click', e => {
@@ -359,12 +362,14 @@
         case 'enlarge': api.enlargePicture(btn, getCard(), 'Gambar aktiviti'); return;
         case 'next':
           if (!roundComplete) return;
-          getProgress()[getLanguage().key]++;
           render();
           if (complete(getLanguage())) el('.tr-foot .tr-primary')?.focus();
           else if (mode === 'select') el('[data-letter]')?.focus();
           return;
-        case 'clear': render(); return;
+        case 'clear':
+          if (roundComplete) getProgress()[getLanguage().key]--;
+          render();
+          return;
         case 'repeat': getProgress()[getLanguage().key]=0; render(); return;
         case 'mode': mode=mode==='trace'?'select':'trace'; render(); return;
         case 'card': selectCard(deck[(cardIndex + 1) % deck.length].id); return;

@@ -184,7 +184,7 @@
   function stageHtml(topic) {
     const {flat,mainShapes}=regions(topic),name=topic.title;
     const zones=flat.map(r=>'<polygon class="hit" data-word="'+r.wi+'" points="'+r.str+'" role="button" tabindex="'+(r===mainShapes[r.wi]?"0":"-1")+'" aria-label="'+esc(topic.words[r.wi].m)+'" aria-pressed="false"><title>'+esc(capitalize(topic.words[r.wi].m))+'</title></polygon>').join("");
-    const pins=mainShapes.map(r=>'<button class="pin" style="left:'+r.pin[0]/10+'%;top:'+r.pin[1]/10+'%" data-word="'+r.wi+'" tabindex="-1" aria-label="'+esc(topic.words[r.wi].m)+'">'+(r.wi+1)+'</button>').join("");
+    const pins=mainShapes.map(r=>'<button class="pin" data-word="'+r.wi+'" tabindex="-1" aria-label="'+esc(topic.words[r.wi].m)+'">'+(r.wi+1)+'</button>').join("");
     return '<div class="stage" style="aspect-ratio:'+topic.width+'/'+topic.height+'"><img src="'+sceneSrc(topic)+'" width="'+topic.width+'" height="'+topic.height+'" alt="Ilustrasi '+esc(name)+'" draggable="false"><svg class="hotzones" viewBox="0 0 1000 1000" preserveAspectRatio="none" role="group" aria-label="Pilih objek dalam ilustrasi '+esc(name)+'"><g class="selection-lines"></g>'+zones+'</svg><div class="pinlayer" hidden>'+pins+'</div><span class="object-label" aria-hidden="true"></span></div>';
   }
   function renderTopic(topic,word) {
@@ -203,6 +203,58 @@
     const box=[(l+right-size)/2,(top+b-size)/2,size,size].join(" ");
     return '<svg viewBox="'+box+'" aria-hidden="true"><defs><clipPath id="specimen-clip"><polygon points="'+points.map(p=>p.join(",")).join(" ")+'"/></clipPath></defs><image x="0" y="0" preserveAspectRatio="none" width="'+t.width+'" height="'+t.height+'" href="'+sceneSrc(t)+'" clip-path="url(#specimen-clip)"/></svg>';
   }
+  const clamp=(value,min,max)=>Math.min(Math.max(value,min),max);
+  function positionHints(stage,geo,width,height) {
+    const pins=[...stage.querySelectorAll(".pin")];
+    const gap=pins[0].offsetHeight+2, edge=gap/2;
+    const points=[];
+    function point(r) {
+      return {x:clamp(width*r.pin[0]/1000,edge,width-edge),y:clamp(height*r.pin[1]/1000,edge,height-edge)};
+    }
+    // A word may have several hotspots, e.g. both children's eyes.
+    for(const region of geo.mainShapes) {
+      let p=point(region);
+      const clear=q=>points.every(a=>Math.hypot(a.x-q.x,a.y-q.y)>=gap);
+      if(!clear(p)) p=geo.flat.filter(r=>r.wi===region.wi).map(point).find(clear)||p;
+      points.push(p);
+    }
+    // Keep nearby numbers individually tappable in a small illustration.
+    for(let pass=0;pass<20;pass++) {
+      let moved=false;
+      for(let i=0;i<points.length;i++) for(let j=0;j<i;j++) {
+        const a=points[i],b=points[j],dx=a.x-b.x,dy=a.y-b.y,d=Math.hypot(dx,dy);
+        if(d>=gap-.1) continue;
+        const step=(gap-d)/2, x=d?step*dx/d:step, y=d?step*dy/d:0;
+        a.x=clamp(a.x+x,edge,width-edge); b.x=clamp(b.x-x,edge,width-edge);
+        a.y=clamp(a.y+y,edge,height-edge); b.y=clamp(b.y-y,edge,height-edge);
+        moved=true;
+      }
+      if(!moved) break;
+    }
+    pins.forEach((pin,i)=>{
+      pin.style.left=points[i].x+"px";
+      pin.style.top=points[i].y+"px";
+    });
+  }
+  function positionMarkers(stage) {
+    const width=stage.clientWidth,height=stage.clientHeight;
+    if(!width||!height) return;
+    const geo=regions(state.topic);
+    if(state.hints) return positionHints(stage,geo,width,height);
+    const r=geo.mainShapes[state.selected],lab=stage.querySelector(".object-label");
+    const w=lab.offsetWidth,h=lab.offsetHeight;
+    const [left,top,right,bottom]=r.box.map((v,i)=>v*(i%2?height:width)/1000);
+    let x=r.pin[0]*width/1000-w/2,y=top-h-4;
+    // Near the top, place the label beside the object so that it stays visible.
+    if(y<2) {
+      y=r.pin[1]*height/1000-h/2;
+      if(right+w+6<=width) x=right+4;
+      else if(left>=w+6) x=left-w-4;
+      else y=bottom+4;
+    }
+    lab.style.left=clamp(x,2,width-w-2)+"px";
+    lab.style.top=clamp(y,2,height-h-2)+"px";
+  }
   function updateSelection(announce=true) {
     const t=state.topic,i=state.selected,w=t.words[i],geo=regions(t),focusRegion=geo.mainShapes[i];
     const outlines=w.shapes.map(shape=>'<polygon class="halo" points="'+shape+'"/><polygon class="glow" points="'+shape+'"/>').join("");
@@ -212,8 +264,8 @@
       const pins=stage.querySelector(".pinlayer");pins.hidden=!state.hints;
       pins.querySelectorAll(".pin").forEach(pin=>pin.classList.toggle("active",+pin.dataset.word===i));
       const lab=stage.querySelector(".object-label");lab.textContent=capitalize(w.m);
-      lab.style.left=Math.max(10,Math.min(90,focusRegion.pin[0]/10))+"%";
-      lab.style.top=Math.max(12,Math.min(95,focusRegion.box[1]/10))+"%";lab.hidden=state.hints;
+      lab.hidden=state.hints;
+      positionMarkers(stage);
     });
     document.querySelectorAll("button[data-action=hints]").forEach(b=>b.setAttribute("aria-pressed",String(state.hints)));
     main.querySelectorAll(".chip").forEach(el=>{el.classList.toggle("active",+el.dataset.word===i);el.setAttribute("aria-pressed",String(+el.dataset.word===i));});
@@ -232,18 +284,30 @@
     // Some file viewers disallow changing their local URL.
     try {history.replaceState(null,"",topicURL(state.topic.id,i));document.getElementById("nav-kamus").href=topicURL(state.topic.id,i);} catch(error) {if(error.name!=="SecurityError")throw error;}
   }
-  const fold=s=>String(s).toLocaleLowerCase("ms").normalize("NFKD").replace(/\p{M}/gu,"").trim();
+  const fold=s=>String(s).toLocaleLowerCase("ms").normalize("NFKD").replace(/\p{M}/gu,"")
+    .replace(/[‘’ʼ]/g,"'").replace(/\s+/g," ").replace(/\s*\/\s*/g,"/").trim();
+  function searchTopic(t,q) {
+    if(!q) return [{t,wi:-1,priority:0}];
+    const titles=[t.title,t.semai,t.english].map(fold);
+    const words=t.words.map(w=>values(w).map(fold));
+    // A full word or one of its slash-separated alternatives beats a substring.
+    const exact=[];
+    words.forEach((terms,wi)=>{
+      if(terms.some(v=>v===q||v.split("/").includes(q))) exact.push({t,wi,priority:0});
+    });
+    if(exact.length) return exact;
+    if(titles.includes(q)) return [{t,wi:-1,priority:0}];
+    const wi=words.findIndex(terms=>terms.some(v=>v.includes(q)));
+    return wi>=0||titles.some(v=>v.includes(q)) ? [{t,wi,priority:1}] : [];
+  }
   function galleryCards() {
     const q=fold(state.query),group=state.group;
-    const matches=topics.filter(t=>group==="Semua"||group===t.group).map(t=>{
-      const titleMatch=!q||[t.title,t.semai,t.english].some(v=>fold(v).includes(q));
-      const wi=titleMatch?-1:t.words.findIndex(w=>values(w).some(v=>fold(v).includes(q)));
-      return {t,wi,ok:titleMatch||wi>=0};
-    }).filter(x=>x.ok);
+    const matches=topics.filter(t=>group==="Semua"||group===t.group).flatMap(t=>searchTopic(t,q));
     const priority = ["haiwan","kenal-keluarga-saya","sayur-sayuran","warisan-orang-kita"];
     const rank = topic => priority.includes(topic.id) ? priority.indexOf(topic.id) : 4 + topics.indexOf(topic);
-    matches.sort((a,b) => rank(a.t) - rank(b.t));
-    document.querySelector(".gallery-count").textContent=matches.length+" tajuk";
+    matches.sort((a,b) => a.priority - b.priority || rank(a.t) - rank(b.t));
+    const count=new Set(matches.map(item=>item.t)).size;
+    document.querySelector(".gallery-count").textContent=count+" tajuk"+(matches.length>count?" · "+matches.length+" padanan":"");
     document.querySelector(".gallery-grid").innerHTML=matches.length?matches.map(({t,wi})=>'<a class="gallery-card" data-music="open" href="'+topicURL(t.id,wi>=0?wi:undefined)+'"><img loading="lazy" width="'+t.width+'" height="'+t.height+'" src="'+sceneSrc(t)+'" alt=""><div class="gallery-meta"><small><span class="group-dot group-'+groups.indexOf(t.group)+'"></span>'+esc(t.group)+'</small><h2>'+esc(t.title)+'</h2><p><span lang="sea">'+esc(t.semai)+'</span> · <span lang="en">'+esc(t.english)+'</span></p>'+'<div class="entry-total">'+icon('layers')+t.words.length+' perkataan</div>'+(wi>=0?'<span class="match">'+icon("search")+' '+esc(t.words[wi].m)+'</span>':'')+'</div></a>').join(""):'<div class="empty">Tiada padanan. Cuba kata lain atau pilih kategori Semua.</div>';
     document.querySelectorAll("[data-group]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.group===state.group)));
   }
@@ -294,6 +358,7 @@
     const other=dialog.querySelector(".dialog-head").offsetHeight+document.getElementById("view-tools").offsetHeight+document.getElementById("view-word").offsetHeight;
     const fit=Math.min(wide,Math.max(120,(window.innerHeight*.90-other-8))*ratio);
     content.style.width=Math.round(fit*state.zoom)+"px";content.style.maxWidth="none";
+    if(state.modal==="scene") positionMarkers(content.querySelector(".stage"));
     const text=document.getElementById("zoom-value");text.textContent=Math.round(state.zoom*100)+"%";
     dialog.querySelector('[data-action="zoom-out"]').disabled=state.zoom<=1;
     dialog.querySelector('[data-action="zoom-in"]').disabled=state.zoom>=4;
@@ -316,7 +381,11 @@
     clearTimeout(galleryTimer);live.textContent="";
     if(dialog.open)dialog.close();
     const [page,id,index]=location.hash.slice(1).split("/");
-    if(page==="isi"){document.getElementById("isi").focus();return;}
+    if(page==="isi"){
+      if(!state.page && !mounted.size) location.replace("#utama");
+      document.getElementById("isi").focus();
+      return;
+    }
     let room = "kamus";
     if (!page || page === "utama" || page === "kulit") room = "utama";
     else if (page === "aktiviti" || page === "kuiz") room = page;
@@ -370,6 +439,12 @@
   document.getElementById("close-view").onclick=()=>dialog.close();
   dialog.addEventListener("click",e=>{if(e.target===dialog)dialog.close();});
   dialog.addEventListener("close",()=>{state.modal="";document.body.style.overflow="";document.getElementById("view-pan").replaceChildren();});
-  window.addEventListener("resize",()=>{if(dialog.open)setZoom();});
+  function refreshMarkers() {
+    if(dialog.open)setZoom();
+    const stage=main.querySelector(".stage");
+    if(stage) positionMarkers(stage);
+  }
+  window.addEventListener("resize",refreshMarkers);
+  document.fonts?.ready.then(refreshMarkers);
   window.addEventListener("hashchange",route);route();
 })();

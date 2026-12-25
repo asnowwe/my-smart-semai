@@ -219,14 +219,16 @@
       root.querySelectorAll('.sq-can-label').forEach(label => {
         const band = label.parentElement;
         if (!band.clientWidth) return;
-        const availableWidth = band.clientWidth - 8;
         const availableHeight = band.clientHeight - 4;
         let size = Math.max(13, Math.min(25, Math.floor(band.clientWidth * .21)));
+        // Fit whole words first. Only break a word if it still cannot fit at 12px.
+        label.style.overflowWrap = 'normal';
         label.style.fontSize = size + 'px';
-        while (size > 12 && (label.scrollHeight > availableHeight || label.scrollWidth > availableWidth)) {
+        while (size > 12 && (label.scrollHeight > availableHeight || label.scrollWidth > label.clientWidth)) {
           size -= 1;
           label.style.fontSize = size + 'px';
         }
+        if (label.scrollWidth > label.clientWidth) label.style.overflowWrap = 'anywhere';
       });
     }
 
@@ -346,6 +348,7 @@
     render();
     if (typeof ResizeObserver !== 'undefined') new ResizeObserver(fitWords).observe(root);
     else window.addEventListener('resize', fitWords);
+    document.fonts?.ready.then(fitWords);
   }
 
   window.SemiQuiz = { mount, focusCard: (root, id) => attached.get(root)?.(id) || false };

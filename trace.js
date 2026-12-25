@@ -203,6 +203,7 @@
       const finished = complete(lang);
       const canDraw = !finished && Boolean(glyphPaths(letter()));
       roundComplete = false;
+      el('.tr-panel').classList.remove('tr-complete');
       updateLanguages();
       el('.tr-kicker').textContent = lang.name;
       el('.tr-mode').hidden = finished || !canDraw;
@@ -231,7 +232,7 @@
           <g class="tr-grid" aria-hidden="true"><path d="M-400 24H600 M-400 49H600 M-400 92H600 M-400 113H600"/></g>
           <g class="tr-glyph" transform="translate(41 7)"><g class="tr-guides"></g><g class="tr-filled"></g>
           <circle class="tr-point-halo" r="6.5"/><circle class="tr-point" r="3.3"/></g>
-        </svg></div>`;
+        </svg><span class="tr-stamp" aria-hidden="true">✓</span></div>`;
       el('.tr-foot').innerHTML = `<button class="tr-clear" type="button" data-action="clear">Padam surihan</button><button type="button" class="tr-primary" data-action="next" disabled>Seterusnya</button>`;
       drawing = el('.tr-board');
       glyphPaths(letter()).forEach(d => {
@@ -323,11 +324,14 @@
       if (!roundComplete) setStatus('Sambung surihan dari titik hijau.');
     }
     function markComplete() {
+      const next = el('[data-action="next"]');
+      const lastLetter = indexOfLetter() + 1 >= lettersOf(getLanguage()).length;
       roundComplete = true;
-      window.SemaiMusic?.play('letter');
-      el('[data-action="next"]').disabled = false;
-      el('[data-action="next"]').textContent = indexOfLetter()+1 >= lettersOf(lang).length ? 'Lengkapkan perkataan' : 'Huruf seterusnya';
+      el('.tr-panel').classList.add('tr-complete');
+      next.disabled = false;
+      next.textContent = lastLetter ? 'Lengkapkan perkataan' : 'Huruf seterusnya';
       setStatus('Bagus! Huruf '+letter()+' selesai.');
+      window.SemaiMusic?.play('letter');
     }
     root.addEventListener('click', e => {
       const btn = e.target.closest('button');

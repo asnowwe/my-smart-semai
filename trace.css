@@ -82,6 +82,9 @@
 .tr-celebrate{background:#edf4df;margin-top:18px;gap:9px}
 .tr-celebrate h3{font-size:1.5rem}
 .tr-stamp{font-weight:800;font-size:1.6rem;width:44px;height:44px;display:grid;place-items:center;background:#215e40;color:white;border-radius:50%}
+.tr-earth .tr-stamp{display:none;position:absolute;top:12px;left:12px;pointer-events:none;box-shadow:0 0 0 3px #fffbea}
+.tr-complete .tr-earth .tr-stamp{display:grid}
+.tr-complete .tr-status{color:var(--tr-forest);font-weight:700;font-size:1rem}
 @media(max-width:760px){
   .tr-activity{padding:16px 14px 38px}
   .tr-hero{grid-template-columns:minmax(0,1fr) minmax(0,1fr);border-radius:20px}
